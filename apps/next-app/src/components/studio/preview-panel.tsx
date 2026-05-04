@@ -158,6 +158,8 @@ export function PreviewPanel() {
   const [autoFixStatus, setAutoFixStatus] = useState<string | null>(null);
   const autoFixAttempts = useRef(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const playStartRef = useRef<{ wallTime: number; frame: number } | null>(null);
+  const rafRef = useRef<number | null>(null);
   const consoleOutputRef = useRef<string[]>([]);
   const [draggingShot, setDraggingShot] = useState<{
     id: string;
@@ -236,8 +238,21 @@ export function PreviewPanel() {
         const cm = msg as unknown as { messages: string[] };
         consoleOutputRef.current.push(...cm.messages);
       }
-      if (msg.type === "renderer:frame") setCurrentFrame(msg.frame);
-      if (msg.type === "renderer:playstate") setIsPlaying(msg.playing);
+      if (msg.type === "renderer:frame") {
+        setCurrentFrame(msg.frame);
+        playStartRef.current = {
+          wallTime: performance.now(),
+          frame: msg.frame,
+        };
+      }
+      if (msg.type === "renderer:playstate") {
+        setIsPlaying(msg.playing);
+        if (msg.playing) {
+          playStartRef.current = { wallTime: performance.now(), frame: 0 };
+        } else {
+          playStartRef.current = null;
+        }
+      }
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
@@ -317,6 +332,53 @@ export function PreviewPanel() {
   }, [draggingShot, totalFrames, updateShot]);
 
   const playheadPct = totalFrames > 0 ? (currentFrame / totalFrames) * 100 : 0;
+
+  const currentFrameRef = useRef(currentFrame);
+  const setCurrentFrameRef = useRef(setCurrentFrame);
+  const fpsRef = useRef(fps);
+  const totalFramesRef = useRef(totalFrames);
+  useEffect(() => {
+    currentFrameRef.current = currentFrame;
+  }, [currentFrame]);
+  useEffect(() => {
+    setCurrentFrameRef.current = setCurrentFrame;
+  }, [setCurrentFrame]);
+  useEffect(() => {
+    fpsRef.current = fps;
+  }, [fps]);
+  useEffect(() => {
+    totalFramesRef.current = totalFrames;
+  }, [totalFrames]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      return;
+    }
+    const startTime = performance.now();
+    const startFrame = currentFrameRef.current;
+    function tick() {
+      const elapsed = (performance.now() - startTime) / 1000;
+      const estimatedFrame = Math.round(startFrame + elapsed * fpsRef.current);
+      const clamped = Math.min(estimatedFrame, totalFramesRef.current - 1);
+      setCurrentFrameRef.current(clamped);
+      if (clamped < totalFramesRef.current - 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+      }
+    }
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [isPlaying]);
 
   function buildSecondTicks() {
     const ticks: { sec: number; pct: number; label: boolean }[] = [];

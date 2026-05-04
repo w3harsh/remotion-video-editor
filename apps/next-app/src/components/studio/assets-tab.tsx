@@ -24,7 +24,9 @@ export function AssetsTab() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchAssets = useCallback(async (q?: string) => {
-    const url = q ? `/api/studio/assets?q=${encodeURIComponent(q)}` : "/api/studio/assets";
+    const url = q
+      ? `/api/studio/assets?q=${encodeURIComponent(q)}`
+      : "/api/studio/assets";
     const res = await fetch(url);
     const data = (await res.json()) as Asset[];
     setAssets(data);
@@ -38,6 +40,12 @@ export function AssetsTab() {
     const timer = setTimeout(() => fetchAssets(query || undefined), 200);
     return () => clearTimeout(timer);
   }, [query, fetchAssets]);
+
+  useEffect(() => {
+    const onRefresh = () => void fetchAssets(query || undefined);
+    window.addEventListener("assets:refresh", onRefresh);
+    return () => window.removeEventListener("assets:refresh", onRefresh);
+  }, [fetchAssets, query]);
 
   async function uploadFile(file: File) {
     setUploading(true);
@@ -103,9 +111,9 @@ export function AssetsTab() {
     }
   }
 
-  function copyUrl(url: string) {
-    navigator.clipboard.writeText(url).catch(() => {});
-    toast.success("URL copied");
+  function referAsset(name: string) {
+    window.dispatchEvent(new CustomEvent("asset:refer", { detail: { name } }));
+    toast.success(`@${name} added to chat`);
   }
 
   function formatSize(bytes: number) {
@@ -124,6 +132,7 @@ export function AssetsTab() {
           className="text-[12px] h-7"
         />
         <button
+          type="button"
           className={`border-2 border-dashed rounded-lg p-3 text-center transition-colors cursor-pointer ${
             draggingOver
               ? "border-neutral-900 dark:border-white bg-neutral-50 dark:bg-white/5"
@@ -161,9 +170,9 @@ export function AssetsTab() {
       <div className="flex-1 overflow-y-auto px-3 pb-3">
         {loading ? (
           <div className="flex flex-col gap-1.5">
-            {[...Array(3)].map((_, i) => (
+            {(["a", "b", "c"] as const).map((k) => (
               <div
-                key={i}
+                key={k}
                 className="h-[52px] rounded-lg bg-neutral-100 dark:bg-neutral-800 animate-pulse"
               />
             ))}
@@ -171,6 +180,7 @@ export function AssetsTab() {
         ) : assets.length === 0 ? (
           <div className="flex flex-col items-center gap-1.5 py-8 text-center">
             <svg
+              aria-hidden="true"
               width="20"
               height="20"
               viewBox="0 0 24 24"
@@ -214,6 +224,7 @@ export function AssetsTab() {
                       />
                     ) : (
                       <svg
+                        aria-hidden="true"
                         width="16"
                         height="16"
                         viewBox="0 0 24 24"
@@ -254,11 +265,13 @@ export function AssetsTab() {
                   {!isOptimistic && !isDeleting && (
                     <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
-                        onClick={() => copyUrl(asset.url)}
-                        title="Copy URL"
-                        className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                        type="button"
+                        onClick={() => referAsset(asset.name)}
+                        title="Refer in chat"
+                        className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer"
                       >
                         <svg
+                          aria-hidden="true"
                           width="12"
                           height="12"
                           viewBox="0 0 24 24"
@@ -268,16 +281,18 @@ export function AssetsTab() {
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
-                          <rect x="9" y="9" width="13" height="13" rx="2" />
-                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                         </svg>
                       </button>
                       <button
+                        type="button"
                         onClick={() => deleteAsset(asset.id)}
                         title="Delete"
                         className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                       >
                         <svg
+                          aria-hidden="true"
                           width="12"
                           height="12"
                           viewBox="0 0 16 16"

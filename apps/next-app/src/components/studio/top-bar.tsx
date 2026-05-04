@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "@repo/auth/client";
 import { useProjectStore } from "@/store/studio/project-store";
 import type { Project, Shot } from "@/store/studio/types";
@@ -91,9 +91,7 @@ export function ProfileDropdown() {
           <span className="text-[12px] font-medium text-(--color-text)">
             {userName}
           </span>
-          <span className="text-[10px] text-(--color-muted)">
-            {userEmail}
-          </span>
+          <span className="text-[10px] text-(--color-muted)">{userEmail}</span>
         </div>
         <svg
           width="12"
@@ -194,6 +192,10 @@ export function TopBar({
   const [editingName, setEditingName] = useState(false);
   const [nameVal, setNameVal] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
+  const [renderStatus, setRenderStatus] = useState<
+    "idle" | "rendering" | "done" | "error"
+  >("idle");
+  const [renderUrl, setRenderUrl] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/studio/settings")
@@ -212,31 +214,87 @@ export function TopBar({
     if (editingName && nameRef.current) nameRef.current.select();
   }, [editingName]);
 
-  async function syncShotsToDb(restored: Project) {
-    if (!projectId) return;
-    await Promise.all(
-      restored.shots.map((s: Shot) =>
-        fetch(`/api/studio/projects/${projectId}/shots/${s.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            label: s.label,
-            durationInFrames: s.durationInFrames,
-            prompt: s.prompt,
-            payloadMode: s.payload.mode,
-            payloadSpec:
-              s.payload.mode === "spec"
-                ? (s.payload as { mode: "spec"; spec: unknown }).spec
-                : null,
-            payloadCode:
-              s.payload.mode === "code"
-                ? (s.payload as { mode: "code"; code: string }).code
-                : null,
-          }),
-        }),
-      ),
+  useEffect(() => {
+    if (!projectId || renderStatus !== "rendering") return;
+    const es = new EventSource(
+      `/api/studio/render/status?projectId=${encodeURIComponent(projectId)}`,
     );
+    es.onmessage = (e) => {
+      const event = JSON.parse(e.data as string) as {
+        type: string;
+        downloadUrl?: string;
+        error?: string;
+      };
+      if (event.type === "render:complete") {
+        setRenderStatus("done");
+        setRenderUrl(event.downloadUrl ?? null);
+        window.dispatchEvent(new CustomEvent("assets:refresh"));
+        es.close();
+      } else if (event.type === "render:failed") {
+        setRenderStatus("error");
+        es.close();
+      }
+    };
+    es.onerror = () => {
+      setRenderStatus("error");
+      es.close();
+    };
+    return () => es.close();
+  }, [projectId, renderStatus]);
+
+  async function handleRender(format: "mp4" | "webm" = "mp4") {
+    if (!project?.shots.length) return;
+    setRenderStatus("rendering");
+    setRenderUrl(null);
+    try {
+      const res = await fetch("/api/studio/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fps: project.fps,
+          width: project.width,
+          height: project.height,
+          shots: project.shots,
+          format,
+          projectId,
+        }),
+      });
+      if (!res.ok) {
+        setRenderStatus("error");
+      }
+    } catch {
+      setRenderStatus("error");
+    }
   }
+
+  const syncShotsToDb = useCallback(
+    async (restored: Project) => {
+      if (!projectId) return;
+      await Promise.all(
+        restored.shots.map((s: Shot) =>
+          fetch(`/api/studio/projects/${projectId}/shots/${s.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              label: s.label,
+              durationInFrames: s.durationInFrames,
+              prompt: s.prompt,
+              payloadMode: s.payload.mode,
+              payloadSpec:
+                s.payload.mode === "spec"
+                  ? (s.payload as { mode: "spec"; spec: unknown }).spec
+                  : null,
+              payloadCode:
+                s.payload.mode === "code"
+                  ? (s.payload as { mode: "code"; code: string }).code
+                  : null,
+            }),
+          }),
+        ),
+      );
+    },
+    [projectId],
+  );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -458,10 +516,38 @@ export function TopBar({
 
           <Separator orientation="vertical" className="h-4" />
 
-          <Button variant="outline" size="sm" className="text-[12px]">
-            Export
+          {renderStatus === "done" && renderUrl && (
+            <a
+              href={renderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[12px] text-green-400 hover:underline truncate max-w-[140px]"
+            >
+              Download
+            </a>
+          )}
+          {renderStatus === "done" && !renderUrl && (
+            <span className="text-[12px] text-(--color-muted)">Queued</span>
+          )}
+          {renderStatus === "error" && (
+            <span className="text-[12px] text-red-400">Render failed</span>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-[12px]"
+            disabled={renderStatus === "rendering" || !project?.shots.length}
+            onClick={() => void handleRender("mp4")}
+          >
+            {renderStatus === "rendering" ? "Rendering…" : "Export"}
           </Button>
-          <Button size="sm" className="text-[12px]">
+          <Button
+            size="sm"
+            className="text-[12px]"
+            disabled={renderStatus === "rendering" || !project?.shots.length}
+            onClick={() => void handleRender("mp4")}
+          >
             Render
           </Button>
 

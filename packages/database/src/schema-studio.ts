@@ -65,9 +65,9 @@ export const aiConfigs = pgTable("studio_ai_configs", {
   id: text("id").primaryKey(),
   organizationId: text("organization_id").notNull().default("default"),
   provider: text("provider", {
-    enum: ["openai", "anthropic", "openrouter"],
+    enum: ["openai", "anthropic", "openrouter", "aistack"],
   }).notNull(),
-  apiKey: text("api_key").notNull(),
+  apiKey: text("api_key"),
   selectedModel: text("selected_model").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

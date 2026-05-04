@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   Button,
   Input,
@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@repo/shared-ui";
 
-type Provider = "openai" | "anthropic" | "openrouter";
+type Provider = "openai" | "anthropic" | "openrouter" | "aistack";
 
 const MODELS: Record<Provider, string[]> = {
   openai: ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "o3", "o4-mini"],
@@ -30,45 +30,117 @@ const MODELS: Record<Provider, string[]> = {
     "meta-llama/llama-3.1-70b-instruct",
     "mistralai/mixtral-8x7b-instruct",
   ],
+  aistack: [
+    "coding-plus",
+    "coding-lite",
+    "coding-ultra",
+    "coding-pro",
+    "gpt-4o",
+    "gpt-4o-mini",
+    "oc-zen/claude-sonnet-4-6",
+  ],
+};
+
+type ProviderConfig = {
+  apiKey: string;
+  selectedModel: string;
+};
+
+type AIConfig = {
+  activeProvider: Provider;
+  providers: Partial<Record<Provider, ProviderConfig>>;
+};
+
+const ALL_PROVIDERS: Provider[] = [
+  "openai",
+  "anthropic",
+  "openrouter",
+  "aistack",
+];
+
+const PROVIDER_LABELS: Record<Provider, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  openrouter: "OpenRouter",
+  aistack: "AI Stack",
 };
 
 export function SettingsTab() {
-  const [provider, setProvider] = useState<Provider>("anthropic");
-  const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState(MODELS.anthropic[0]!);
+  const [activeProvider, setActiveProvider] = useState<Provider>("anthropic");
+  const [providerConfigs, setProviderConfigs] = useState<
+    Partial<Record<Provider, ProviderConfig>>
+  >({});
   const [systemPrompt, setSystemPrompt] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showKey, setShowKey] = useState(false);
 
   useEffect(() => {
     Promise.all([
       fetch("/api/studio/settings").then((r) => r.json()),
       fetch("/api/studio/studio-settings").then((r) => r.json()),
     ])
-      .then(([aiCfg, allSettings]) => {
-        if (aiCfg?.provider) setProvider(aiCfg.provider as Provider);
-        if (aiCfg?.selectedModel) setModel(aiCfg.selectedModel as string);
-        if (aiCfg?.apiKey) setApiKey(aiCfg.apiKey as string);
-        if (allSettings?.ai_system_prompt)
-          setSystemPrompt(allSettings.ai_system_prompt as string);
-      })
+      .then(
+        ([aiCfg, allSettings]: [
+          AIConfig | null,
+          Record<string, string> | null,
+        ]) => {
+          if (aiCfg) {
+            if (aiCfg.activeProvider)
+              setActiveProvider(aiCfg.activeProvider as Provider);
+            if (aiCfg.providers) {
+              setProviderConfigs(
+                aiCfg.providers as Partial<Record<Provider, ProviderConfig>>,
+              );
+            } else if ((aiCfg as unknown as { apiKey?: string }).apiKey) {
+              const legacy = aiCfg as unknown as {
+                provider: Provider;
+                apiKey: string;
+                selectedModel: string;
+              };
+              setProviderConfigs({
+                [legacy.provider]: {
+                  apiKey: legacy.apiKey,
+                  selectedModel: legacy.selectedModel,
+                },
+              });
+              setActiveProvider(legacy.provider);
+            }
+          }
+          if (allSettings?.ai_system_prompt)
+            setSystemPrompt(allSettings.ai_system_prompt);
+        },
+      )
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  function handleProviderChange(p: Provider) {
-    setProvider(p);
-    setModel(MODELS[p][0]!);
+  const currentConfig = providerConfigs[activeProvider] ?? {
+    apiKey: "",
+    selectedModel: MODELS[activeProvider][0] ?? "",
+  };
+
+  function updateCurrentProvider(patch: Partial<ProviderConfig>) {
+    setProviderConfigs((prev) => ({
+      ...prev,
+      [activeProvider]: { ...currentConfig, ...patch },
+    }));
+  }
+
+  function handleProviderSwitch(p: Provider) {
+    setActiveProvider(p);
+    setShowKey(false);
   }
 
   async function handleSave() {
     setSaving(true);
+    const config: AIConfig = { activeProvider, providers: providerConfigs };
     await Promise.all([
       fetch("/api/studio/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, apiKey, selectedModel: model }),
+        body: JSON.stringify(config),
       }),
       fetch("/api/studio/studio-settings", {
         method: "POST",
@@ -95,46 +167,67 @@ export function SettingsTab() {
         <p className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
           Provider
         </p>
-        <div className="grid grid-cols-1 gap-1.5">
-          {(["openai", "anthropic", "openrouter"] as Provider[]).map((p) => (
-            <button
-              key={p}
-              className={`bg-neutral-50 dark:bg-neutral-800 border rounded-[8px] px-3 py-2 flex items-center gap-2 text-left transition-colors ${
-                provider === p
-                  ? "border-neutral-900 dark:border-white"
-                  : "border-neutral-200 dark:border-neutral-700 hover:border-neutral-400 dark:hover:border-neutral-500"
-              }`}
-              onClick={() => handleProviderChange(p)}
-            >
-              <span className="text-[12px] font-semibold text-neutral-900 dark:text-white flex-1">
-                {p === "openai"
-                  ? "OpenAI"
-                  : p === "anthropic"
-                    ? "Anthropic"
-                    : "OpenRouter"}
+        <Select
+          value={activeProvider}
+          onValueChange={(v) => handleProviderSwitch(v as Provider)}
+        >
+          <SelectTrigger className="w-full text-[12px] h-8">
+            <SelectValue>
+              <span className="flex items-center gap-2">
+                {PROVIDER_LABELS[activeProvider]}
+                {providerConfigs[activeProvider]?.apiKey && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-medium">
+                    key set
+                  </span>
+                )}
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300 font-medium">
+                  active
+                </span>
               </span>
-              <span className="text-[10px] text-neutral-400">
-                {p === "openai"
-                  ? "GPT-4o"
-                  : p === "anthropic"
-                    ? "Claude"
-                    : "100+ models"}
-              </span>
-            </button>
-          ))}
-        </div>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {ALL_PROVIDERS.map((p) => {
+              const hasKey = !!providerConfigs[p]?.apiKey;
+              const isActive = p === activeProvider;
+              return (
+                <SelectItem key={p} value={p} className="text-[12px]">
+                  <span className="flex items-center gap-2">
+                    {PROVIDER_LABELS[p]}
+                    {hasKey && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-medium">
+                        key set
+                      </span>
+                    )}
+                    {isActive && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300 font-medium">
+                        active
+                      </span>
+                    )}
+                  </span>
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="grid gap-1.5">
         <p className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
-          Model
+          Model{" "}
+          <span className="normal-case font-normal">
+            ({PROVIDER_LABELS[activeProvider]})
+          </span>
         </p>
-        <Select value={model} onValueChange={setModel}>
+        <Select
+          value={currentConfig.selectedModel || MODELS[activeProvider][0]}
+          onValueChange={(v) => updateCurrentProvider({ selectedModel: v })}
+        >
           <SelectTrigger className="w-full text-[12px] h-8">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {MODELS[provider].map((m) => (
+            {MODELS[activeProvider].map((m) => (
               <SelectItem key={m} value={m} className="text-[12px]">
                 {m}
               </SelectItem>
@@ -145,21 +238,66 @@ export function SettingsTab() {
 
       <div className="grid gap-1.5">
         <p className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
-          API Key
+          API Key{" "}
+          <span className="normal-case font-normal">
+            ({PROVIDER_LABELS[activeProvider]})
+          </span>
         </p>
-        <Input
-          type="password"
-          placeholder={
-            provider === "openai"
-              ? "sk-…"
-              : provider === "anthropic"
-                ? "sk-ant-…"
-                : "sk-or-…"
-          }
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
-          className="text-[12px] h-8"
-        />
+        <div className="relative">
+          <Input
+            type={showKey ? "text" : "password"}
+            placeholder={
+              activeProvider === "openai"
+                ? "sk-…"
+                : activeProvider === "anthropic"
+                  ? "sk-ant-…"
+                  : activeProvider === "openrouter"
+                    ? "sk-or-…"
+                    : "sk-…"
+            }
+            value={currentConfig.apiKey}
+            onChange={(e) => updateCurrentProvider({ apiKey: e.target.value })}
+            className="text-[12px] h-8 pr-8"
+          />
+          <button
+            type="button"
+            onClick={() => setShowKey((v) => !v)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors"
+          >
+            {showKey ? (
+              <svg
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            ) : (
+              <svg
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-1.5">
@@ -176,7 +314,7 @@ export function SettingsTab() {
 
       <Button
         onClick={handleSave}
-        disabled={saving || !apiKey}
+        disabled={saving || !currentConfig.apiKey}
         size="sm"
         className="text-[12px]"
       >

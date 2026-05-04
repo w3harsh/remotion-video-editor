@@ -113,8 +113,25 @@ export type AssetReference = {
 
 export type RenderJob = {
   jobId: string;
+  projectId?: string;
+  webhookUrl?: string;
   payload: Extract<RenderPayload, { kind: "video" }>;
   output: {
     format: "mp4" | "webm" | "png-sequence";
   };
 };
+
+export type RenderWebhookPayload =
+  | {
+      jobId: string;
+      projectId?: string;
+      status: "completed";
+      outputUrl: string;
+      fileSizeBytes?: number;
+    }
+  | {
+      jobId: string;
+      projectId?: string;
+      status: "failed";
+      error: string;
+    };

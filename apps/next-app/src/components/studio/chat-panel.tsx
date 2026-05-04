@@ -172,6 +172,19 @@ export function ChatPanel({
   }, [input]);
 
   useEffect(() => {
+    function onAssetRefer(e: Event) {
+      const { name } = (e as CustomEvent<{ name: string }>).detail;
+      setInput((prev) => {
+        const trimmed = prev.trimEnd();
+        return `${trimmed ? `${trimmed} ` : ""}@${name} `;
+      });
+      textareaRef.current?.focus();
+    }
+    window.addEventListener("asset:refer", onAssetRefer);
+    return () => window.removeEventListener("asset:refer", onAssetRefer);
+  }, [setInput]);
+
+  useEffect(() => {
     if (!projectIdProp) {
       setMessagesLoaded(true);
       return;
@@ -580,10 +593,10 @@ export function ChatPanel({
           ))}
         {isLoading && (
           <div className="flex flex-col items-start">
-            <div className="loading-dots bg-neutral-100 dark:bg-neutral-800 text-neutral-400 rounded-[10px] rounded-bl-[3px] flex gap-1 items-center px-3.5 py-2.5">
-              <span />
-              <span />
-              <span />
+            <div className="bg-neutral-100 dark:bg-neutral-800 rounded-[10px] rounded-bl-[3px] flex gap-1 items-center px-3.5 py-3">
+              <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-bounce [animation-delay:0ms]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-bounce [animation-delay:150ms]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-bounce [animation-delay:300ms]" />
             </div>
           </div>
         )}

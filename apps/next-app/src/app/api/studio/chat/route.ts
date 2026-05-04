@@ -14,14 +14,26 @@ import { INTERNAL_SYSTEM_PROMPT, LOGOS_API_BASE } from "../../../studio.config";
 import { videoSpecSchema } from "@repo/video-runtime/remotion-spec/schema";
 import { compileVideoCode } from "@repo/video-runtime/remotion-code/compile";
 
-
 export async function POST(req: Request) {
-  const rawSession = await getBetterAuthServer().getAuthInstance().api.getSession({ headers: await headers() });
-    const session = rawSession;
+  console.log("[chat] POST received");
+  const rawSession = await getBetterAuthServer()
+    .getAuthInstance()
+    .api.getSession({ headers: await headers() });
+  const session = rawSession;
+  console.log(
+    "[chat] session:",
+    session
+      ? `userId=${(session as { user?: { id?: string } }).user?.id}`
+      : "null",
+  );
   if (!session) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    console.log("[chat] unauthorized - no session");
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+    });
   }
   const organizationId = rawSession?.session?.activeOrganizationId ?? "default";
+  console.log("[chat] organizationId:", organizationId);
 
   const body = (await req.json()) as {
     projectId: string;
@@ -52,21 +64,61 @@ export async function POST(req: Request) {
 
   const AI_CONFIG_KEY = "ai_config";
   const raw = await getSetting(organizationId, AI_CONFIG_KEY);
-  const config = raw
-    ? (JSON.parse(raw) as {
-        provider: string;
-        apiKey: string;
-        selectedModel: string;
-      })
-    : null;
+  console.log("[chat] ai_config raw:", raw ? raw.slice(0, 120) : "null");
+
+  type ProviderConfig = { apiKey: string; selectedModel: string };
+  type AIConfig = {
+    activeProvider: string;
+    providers: Record<string, ProviderConfig>;
+    provider?: string;
+    apiKey?: string;
+    selectedModel?: string;
+  };
+
+  const parsed = raw ? (JSON.parse(raw) as AIConfig) : null;
+
+  let config: {
+    provider: string;
+    apiKey: string;
+    selectedModel: string;
+  } | null = null;
+  if (parsed) {
+    if (parsed.providers && parsed.activeProvider) {
+      const active = parsed.providers[parsed.activeProvider];
+      if (active) {
+        config = {
+          provider: parsed.activeProvider,
+          apiKey: active.apiKey,
+          selectedModel: active.selectedModel,
+        };
+      }
+    } else if (parsed.provider && parsed.apiKey) {
+      config = {
+        provider: parsed.provider,
+        apiKey: parsed.apiKey,
+        selectedModel: parsed.selectedModel ?? "",
+      };
+    }
+  }
+
   if (!config) {
+    console.log("[chat] no AI config found");
     return new Response(
       JSON.stringify({ error: "AI not configured. Go to Settings." }),
       { status: 400 },
     );
   }
+  console.log(
+    "[chat] provider:",
+    config.provider,
+    "model:",
+    config.selectedModel,
+    "apiKey set:",
+    !!config.apiKey,
+  );
 
-  const { projectId, messages, projectContext, targetShotId, mentionedAssets } = body;
+  const { projectId, messages, projectContext, targetShotId, mentionedAssets } =
+    body;
 
   const [allAssets, projectSystemPrompt] = await Promise.all([
     listAssets(organizationId),
@@ -124,6 +176,11 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
     config.apiKey,
     config.selectedModel,
   );
+  console.log(
+    "[chat] model instance created, starting streamText with",
+    messages.length,
+    "messages",
+  );
 
   const result = streamText({
     model: modelInstance,
@@ -134,10 +191,23 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
       createShot: tool({
         description: "Create a new shot in the video",
         parameters: z.object({
-          label: z.string().describe("Short label like 'Title Card' or 'Data Slide'"),
-          durationInFrames: z.number().int().min(1).describe("Duration in frames"),
-          prompt: z.string().describe("Natural language description of this shot"),
-          spec: z.any().optional().describe("VideoNode spec tree — only for spec-mode shots. Omit when using generateCode."),
+          label: z
+            .string()
+            .describe("Short label like 'Title Card' or 'Data Slide'"),
+          durationInFrames: z
+            .number()
+            .int()
+            .min(1)
+            .describe("Duration in frames"),
+          prompt: z
+            .string()
+            .describe("Natural language description of this shot"),
+          spec: z
+            .any()
+            .optional()
+            .describe(
+              "VideoNode spec tree — only for spec-mode shots. Omit when using generateCode.",
+            ),
         }),
         execute: async (args) => {
           if (args.spec !== undefined) {
@@ -206,13 +276,21 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
         execute: async (args) => args,
       }),
       generateCode: tool({
-        description: "Generate a code-mode shot using TSX for complex animations that the spec DSL cannot handle",
+        description:
+          "Generate a code-mode shot using TSX for complex animations that the spec DSL cannot handle",
         parameters: z.object({
-          shotId: z.string().optional().describe("If updating an existing shot, provide its id"),
+          shotId: z
+            .string()
+            .optional()
+            .describe("If updating an existing shot, provide its id"),
           label: z.string(),
           durationInFrames: z.number().int().min(1),
           prompt: z.string(),
-          code: z.string().describe("TSX code exporting a default React component. Use Remotion hooks: useCurrentFrame, useVideoConfig, interpolate, spring. Do NOT use import statements."),
+          code: z
+            .string()
+            .describe(
+              "TSX code exporting a default React component. Use Remotion hooks: useCurrentFrame, useVideoConfig, interpolate, spring. Do NOT use import statements.",
+            ),
         }),
         execute: async (args) => {
           const validation = validateCode(args.code);
@@ -235,7 +313,8 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
         },
       }),
       resolveLogo: tool({
-        description: "Resolve a brand/app logo as a direct image URL. Always call this before using any brand logo in a shot.",
+        description:
+          "Resolve a brand/app logo as a direct image URL. Always call this before using any brand logo in a shot.",
         parameters: z.object({
           brand: z.string().describe("Brand name, e.g. 'slack'"),
           domain: z.string().describe("Domain, e.g. 'slack.com'"),
@@ -256,8 +335,10 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
           );
           if (matching) {
             const url =
-              (matching as typeof matching & { publicUrl?: string | null }).publicUrl ??
-              (matching as typeof matching & { proxyUrl?: string | null }).proxyUrl ??
+              (matching as typeof matching & { publicUrl?: string | null })
+                .publicUrl ??
+              (matching as typeof matching & { proxyUrl?: string | null })
+                .proxyUrl ??
               matching.url;
             return { url, source: "assets" };
           }
@@ -282,6 +363,7 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
       }),
     },
     onFinish: async ({ text }) => {
+      console.log("[chat] onFinish text length:", text?.length ?? 0);
       if (text) {
         await appendMessage({
           id: nanoid(),
@@ -293,6 +375,7 @@ ${targetShotId ? `## Target Shot\nThe user is referring to shot id: ${targetShot
     },
   });
 
+  console.log("[chat] streaming response");
   return result.toDataStreamResponse({
     getErrorMessage: (error) => {
       console.error("[api/studio/chat] stream error:", error);
