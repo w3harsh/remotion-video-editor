@@ -1,0 +1,36 @@
+{
+  "name": "@repo/billing",
+  "version": "0.0.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./constants": "./src/constants.ts",
+    "./middleware": "./src/middleware.ts",
+    "./stripe": "./src/stripe/index.ts",
+    "./stripe/client": "./src/stripe/client.ts",
+    "./stripe/checkout": "./src/stripe/checkout.ts",
+    "./stripe/customer": "./src/stripe/customer.ts",
+    "./stripe/portal": "./src/stripe/portal.ts",
+    "./stripe/sync": "./src/stripe/sync.ts",
+    "./stripe/queries": "./src/stripe/queries.ts",
+    "./sync-from-stripe": "./src/sync-from-stripe.ts",
+    "./get-org-billing": "./src/get-org-billing.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@repo/database": "workspace:*",
+    "nanoid": "^5.0.7",
+    "stripe": "^14.16.0",
+    "stripe-sync-engine": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "latest",
+    "vitest": "^3.2.1"
+  }
+}

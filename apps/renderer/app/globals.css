@@ -1,0 +1,26 @@
+@import "@repo/design-system/styles.css";
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+@media (prefers-color-scheme: light) {
+  html,
+  body {
+    background: #fff;
+  }
+}

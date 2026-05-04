@@ -1,0 +1,68 @@
+{
+  "name": "nextjs-starter-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "packageManager": "bun@1.2.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "bun run scripts/dev-guard.ts",
+    "dev:all": "turbo run dev",
+    "build": "turbo run build",
+    "start": "turbo run start",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
+    "format": "turbo run format",
+    "format:check": "turbo run format:check",
+    "db:generate": "turbo run db:generate",
+    "db:migrate": "turbo run db:migrate",
+    "db:push": "turbo run db:push",
+    "db:query": "bun run --filter @repo/database db:query --",
+    "db:studio": "bun run --filter @repo/database db:studio",
+    "db:seed": "bun run scripts/seed-admin.ts",
+    "db:seed:billing": "bun run scripts/seed-billing.ts",
+    "seed:integrations": "bun run scripts/seed-integrations.ts",
+    "seed:seo:engines": "bun run scripts/seed-seo-engines.ts",
+    "seed:seo:settings": "bun run scripts/seed-seo-settings.ts",
+    "seed:seo:prompts": "bun run scripts/seed-seo-prompts.ts",
+    "init-auth": "bun run scripts/init-auth.ts",
+    "setup": "bun run scripts/setup.ts",
+    "env:link": "bun run scripts/link-env.ts",
+    "setup:stripe": "bun run scripts/setup-stripe.ts",
+    "setup:posthog": "bun run scripts/setup-posthog.ts",
+    "setup:referral": "bun run scripts/setup-referral.ts",
+    "stripe:verify": "node scripts/verify-stripe-keys.js",
+    "stripe:migrate": "bun run scripts/migrate-stripe-schema.ts",
+    "stripe:backfill": "bun run scripts/backfill-stripe-data.ts",
+    "posthog:test-event": "bun run scripts/test-posthog-event.ts",
+    "posthog:test-workflow": "bun run scripts/test-posthog-workflow.ts",
+    "check:max-lines": "bun run scripts/check-max-lines.ts",
+    "check:staged-types": "bun run scripts/check-staged-types.ts",
+    "check:no-middleware": "bun run scripts/check-no-middleware.ts",
+    "check:banned-deps": "bun run scripts/check-banned-deps.ts",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@inquirer/prompts": "^8.2.0",
+    "dotenv": "^17.2.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.2.10",
+    "posthog-node": "^5.24.15",
+    "tsx": "^4.21.0",
+    "turbo": "^2.5.0",
+    "typescript": "latest"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,json,jsonc,css}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
+  },
+  "dependencies": {
+    "@stripe/react-stripe-js": "^6.2.0"
+  },
+  "overrides": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3"
+  }
+}

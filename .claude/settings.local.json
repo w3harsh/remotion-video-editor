@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__next-devtools__upgrade_nextjs_16",
+      "Bash(node --version:*)",
+      "Bash(npm view:*)",
+      "Bash(ls:*)",
+      "Bash(bun add:*)",
+      "Bash(bun run:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(bunx path-to-port:*)",
+      "Bash(command -v yarn)",
+      "Bash(yarn cache *)",
+      "Bash(command -v pnpm)",
+      "Bash(pnpm store *)",
+      "Bash(command -v bun)",
+      "Bash(bun install *)",
+      "Skill(agent-browser)",
+      "Bash(agent-browser --session-name vercel open https://vercel.com/w3-research)",
+      "Bash(agent-browser --session-name vercel wait --load networkidle)",
+      "Bash(agent-browser *)",
+      "Bash(chmod +x /Users/ashutosh/Dev/W3Mirror/cold-email-platform/.husky/pre-commit)",
+      "Bash(git config *)",
+      "Bash(pnpm exec *)",
+      "Bash(bunx tsc *)",
+      "Bash(bunx --bun tsc --noEmit)",
+      "Bash(pnpm db:generate)",
+      "Bash(npx drizzle-kit *)",
+      "Bash(grep -n \"return \\(\\\\|</div>$\\\\|export \" apps/next-app/src/app/dashboard/\\\\[workspaceSlug\\\\]/~/settings/billing/BillingSettings.tsx)",
+      "Bash(pnpm --filter next-app exec tsc --noEmit)",
+      "Bash(npx tsc *)",
+      "Bash(bunx biome *)"
+    ]
+  }
+}
