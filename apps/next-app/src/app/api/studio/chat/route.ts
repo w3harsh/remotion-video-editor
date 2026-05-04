@@ -1,6 +1,4 @@
-import { streamText, generateText, tool } from "ai";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createAnthropic } from "@ai-sdk/anthropic";
+import { streamText, tool, buildProvider } from "@repo/ai";
 import { z } from "zod";
 import { getBetterAuthServer } from "@repo/auth/server";
 import { headers } from "next/headers";
@@ -16,21 +14,6 @@ import { INTERNAL_SYSTEM_PROMPT, LOGOS_API_BASE } from "../../../studio.config";
 import { videoSpecSchema } from "@repo/video-runtime/remotion-spec/schema";
 import { compileVideoCode } from "@repo/video-runtime/remotion-code/compile";
 
-function buildProvider(provider: string, apiKey: string, model: string) {
-  if (provider === "anthropic") {
-    const client = createAnthropic({ apiKey });
-    return client(model);
-  }
-  if (provider === "openrouter") {
-    const client = createOpenAI({
-      apiKey,
-      baseURL: "https://openrouter.ai/api/v1",
-    });
-    return client(model);
-  }
-  const client = createOpenAI({ apiKey });
-  return client(model);
-}
 
 export async function POST(req: Request) {
   const rawSession = await getBetterAuthServer().getAuthInstance().api.getSession({ headers: await headers() });

@@ -1,27 +1,10 @@
 import { NextResponse } from "next/server";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { generateText } from "ai";
+import { generateText, buildProvider } from "@repo/ai";
 import { getBetterAuthServer } from "@repo/auth/server";
 import { headers } from "next/headers";
 import { getSetting } from "@repo/database";
 import { ONBOARDING_GREETING } from "../../../studio.config";
 
-function buildProvider(provider: string, apiKey: string, model: string) {
-  if (provider === "anthropic") {
-    const client = createAnthropic({ apiKey });
-    return client(model);
-  }
-  if (provider === "openrouter") {
-    const client = createOpenAI({
-      apiKey,
-      baseURL: "https://openrouter.ai/api/v1",
-    });
-    return client(model);
-  }
-  const client = createOpenAI({ apiKey });
-  return client(model);
-}
 
 const ONBOARDING_SYSTEM = `You are the friendly onboarding assistant for Studio, an AI-powered video editor. Your job is to have a brief, natural conversation to understand what kind of video the user wants to create.
 

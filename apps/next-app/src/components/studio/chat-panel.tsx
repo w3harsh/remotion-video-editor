@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useChat } from "ai/react";
-import type { Message } from "ai/react";
-import { fillMessageParts } from "@ai-sdk/ui-utils";
+import { useChat } from "@repo/ai/react";
+import type { Message } from "@repo/ai/react";
+import { fillMessageParts } from "@repo/ai/react";
 import { useProjectStore } from "@/store/studio/project-store";
 import { compileWithRetry } from "@/lib/studio/compile-with-retry";
 import { useSpeechRecognition } from "@/hooks/studio/useSpeechRecognition";
